@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SÂN CL BÙI THỊ XUÂN </title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { background: #f0f2f5; padding: 10px; font-family: sans-serif; }
+        .main-content { display: none; } 
+        .admin-card { background: white; border-radius: 12px; padding: 15px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .order-box { background: white; border-radius: 10px; padding: 12px; margin-bottom: 10px; border-left: 5px solid #dc3545; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        
+        /* --- THÊM STYLE CHO ĐƠN BỊ SỬA --- */
+        .order-box.updated { border-left-color: #ffc107; background: #fffdf0; animation: blink 1s infinite; }
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+        .badge-update { font-size: 0.7rem; background: #ffc107; color: #000; padding: 2px 5px; border-radius: 5px; font-weight: bold; margin-left: 5px; }
+
+        #btn-toggle-admin { position: fixed; top: 15px; left: 15px; z-index: 1000; }
+        #admin-panel { display: none; position: fixed; top: 60px; left: 15px; width: 250px; height: calc(100vh - 80px); background: white; border-radius: 12px; padding: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 999; overflow-y: auto; }
+        #admin-panel.show { display: block; }
+        .admin-menu-item { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; font-weight: bold; }
+        .admin-page { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: white; z-index: 1001; padding: 20px; overflow-y: auto; }
+        .admin-page.show { display: block; }
+        .close-page-btn { position: absolute; top: 10px; right: 15px; font-size: 2rem; cursor: pointer; color: #dc3545; }
+        .cat-title { background: #eee; padding: 5px 10px; font-weight: bold; border-radius: 5px; margin-top: 10px; color: #555; font-size: 0.9rem; text-transform: uppercase; }
+        .revenue-detail { font-size: 1.1rem; margin-bottom: 5px; }
+        .order-note { font-style: italic; color: #666; font-size: 0.85rem; background: #fff9c4; padding: 2px 5px; border-radius: 4px; display: inline-block; margin-top: 5px; }
+        
+        details summary::-webkit-details-marker { display: none; }
+        details summary { list-style: none; outline: none; transition: 0.3s; }
+        details[open] summary { border-bottom: 1px solid #eee; background: #f8f9fa; border-radius: 12px 12px 0 0; }
+        .exp-item { border-bottom: 1px solid #eee; padding: 8px 15px; display: flex; justify-content: space-between; align-items: center; }
+        .exp-item:last-child { border-bottom: none; }
+    </style>
+</head>
+<body>
+    
+    <div id="main-content" class="main-content">
+        <h3 class="text-center fw-bold text-danger mb-4">🔔 SÂN CL BÙI THỊ XUÂN</h3>
+        <button id="btn-toggle-admin" class="btn btn-dark" onclick="toggleAdminPanel()">≡ Quản Lý</button>
+
+        <div id="admin-panel">
+            <h5 class="text-center fw-bold text-danger">⚙️ MENU</h5>
+            <div class="admin-menu-item text-primary" onclick="openPage('page-menu')">➕ Thực đơn</div>
+            <div class="admin-menu-item text-success" onclick="openPage('page-expenses')">💸 Nhập hàng</div>
+            <div class="admin-menu-item text-secondary" onclick="openPage('page-history')">📜 Lịch sử đơn hàng</div>
+            <div class="admin-menu-item text-dark" onclick="openPage('page-inventory')">📦 Tồn kho</div>
+            <div class="admin-menu-item text-warning" onclick="openPage('page-report')">📊 Doanh thu</div>
+            <div class="admin-menu-item text-danger" onclick="logout()">🚪 Đăng xuất</div>
+        </div>
+
+        <div id="page-menu" class="admin-page">
+            <span class="close-page-btn" onclick="closePage('page-menu')">&times;</span>
+            <h3 class="text-primary text-center">➕ QUẢN LÝ THỰC ĐƠN</h3>
+            <div class="row g-2 justify-content-center mt-3 p-3 border rounded bg-light">
+                <div class="col-12 col-md-3">
+                    <input type="text" id="m-cat" class="form-control" placeholder="Gõ nhóm mới hoặc chọn..." list="category-datalist">
+                    <datalist id="category-datalist"></datalist>
+                </div>
+                <div class="col-7 col-md-4"><input type="text" id="m-name" class="form-control" placeholder="Tên món"></div>
+                <div class="col-3 col-md-2"><input type="number" id="m-price" class="form-control" placeholder="Giá"></div>
+                <div class="col-2 col-md-1"><button class="btn btn-primary w-100" onclick="themMon()">LƯU</button></div>
+            </div>
+            <div id="menu-list-admin" class="mt-4 row justify-content-center"></div>
+        </div>
+
+        <div id="page-expenses" class="admin-page">
+            <span class="close-page-btn" onclick="closePage('page-expenses')">&times;</span>
+            <h3 class="text-success text-center">💸 QUẢN LÝ NHẬP HÀNG</h3>
+            <div class="admin-card">
+                <div class="row g-2">
+                    <div class="col-12 col-md-3"><input type="date" id="exp-date" class="form-control"></div>
+                    <div class="col-7 col-md-5"><input type="text" id="exp-name" class="form-control" placeholder="Tên hàng (Ví dụ: Thịt bò, Bún...)"></div>
+                    <div class="col-5 col-md-3"><input type="number" id="exp-amount" class="form-control" placeholder="Số tiền"></div>
+                    <div class="col-12 col-md-1"><button class="btn btn-success w-100" onclick="themChiPhi()">LƯU</button></div>
+                </div>
+                <hr>
+                <div class="mt-2">
+                    <input type="text" id="exp-search" class="form-control" placeholder="🔍 Tìm tên hàng hoặc ngày (dd/mm/yyyy)..." oninput="renderExpenses()">
+                </div>
+            </div>
+            <div id="expense-list" class="mt-3" style="max-height: 60vh; overflow-y: auto;"></div>
+        </div>
+
+        <div id="page-history" class="admin-page">
+            <span class="close-page-btn" onclick="closePage('page-history')">&times;</span>
+            <h3 class="text-secondary text-center">📜 LỊCH SỬ ĐƠN HÀNG</h3>
+            <div class="admin-card">
+                <div class="row g-2 justify-content-center">
+                    <div class="col-4 col-md-3"><input type="date" id="h-start" class="form-control"></div>
+                    <div class="col-4 col-md-3"><input type="date" id="h-end" class="form-control"></div>
+                    <div class="col-2 col-md-1"><button class="btn btn-secondary w-100" onclick="loadHistory()">TÌM</button></div>
+                </div>
+                <button class="btn btn-danger w-100 mt-3 fw-bold" onclick="xoaToanBoLichSu()">🗑️ XÓA TOÀN BỘ LỊCH SỬ</button>
+            </div>
+            <div id="list-history" class="mt-4" style="max-height: 60vh; overflow-y: auto;"></div>
+        </div>
+
+        <div id="page-report" class="admin-page">
+            <span class="close-page-btn" onclick="closePage('page-report')">&times;</span>
+            <h3 class="text-warning text-center">📊 BÁO CÁO DOANH THU</h3>
+            <div class="row g-2 justify-content-center mt-3">
+                <div class="col-4 col-md-3"><input type="date" id="r-start" class="form-control"></div>
+                <div class="col-4 col-md-3"><input type="date" id="r-end" class="form-control"></div>
+                <div class="col-2 col-md-1"><button class="btn btn-warning w-100" onclick="loadReport()">TÌM</button></div>
+            </div>
+            <div class="row justify-content-center mt-3">
+                <div class="col-12 col-md-8">
+                    <table class="table table-bordered table-sm text-center">
+                        <thead class="table-light"><tr><th>Món</th><th>SL</th><th>Thành tiền</th></tr></thead>
+                        <tbody id="revenue-table"></tbody>
+                    </table>
+                    <hr>
+                    <div class="text-end revenue-detail text-dark">💵 Tiền mặt: <span id="total-cash">0đ</span></div>
+                    <div class="text-end revenue-detail text-primary">💳 Chuyển khoản: <span id="total-transfer">0đ</span></div>
+                    <div class="text-end revenue-detail text-success fw-bold">💰 Tổng thu (Tiền mặt + CK): <span id="total-all">0đ</span></div>
+                    <div class="text-end revenue-detail text-danger">📉 Tổng chi nhập hàng: <span id="total-expense">0đ</span></div>
+                    <div class="text-end fw-bold fs-4 text-success border-top pt-2">LỢI NHUẬN: <span id="total-thu">0đ</span></div>
+                    <div class="mt-4">
+    <canvas id="revenueChart"></canvas>
+</div>
+                </div>
+            </div>
+        </div>
+        <div id="page-inventory" class="admin-page">
+
+<span class="close-page-btn" onclick="closePage('page-inventory')">&times;</span>
+
+<h3 class="text-dark text-center">📦 QUẢN LÝ TỒN KHO</h3>
+
+<div class="admin-card">
+
+<div class="row g-2">
+
+<div class="col-md-4">
+<input type="text" id="inv-name" class="form-control" placeholder="Tên nguyên liệu">
+</div>
+
+<div class="col-md-3">
+<input type="number" id="inv-qty" class="form-control" placeholder="Số lượng">
+</div>
+
+<div class="col-md-3">
+<input type="text" id="inv-unit" class="form-control" placeholder="Đơn vị (kg, bó, gói...)">
+</div>
+
+<div class="col-md-2">
+<button class="btn btn-dark w-100" onclick="themKho()">LƯU</button>
+</div>
+
+</div>
+
+</div>
+
+<div id="inventory-list"></div>
+
+</div>
+
+
+</div>
+        <div class="container-fluid">
+            <div class="admin-card">
+                <h5 class="text-center fw-bold text-primary">📝 TẠO ĐƠN MỚI</h5>
+                <div class="row g-2 mb-2">
+                    <div class="col-12 col-md-6"><input type="text" id="order-customer" class="form-control" placeholder="Tên khách hàng"></div>
+                    <div class="col-12 col-md-6"><input type="text" id="order-note" class="form-control" placeholder="Ghi chú (Tên,...)"></div>
+                </div>
+                <div id="order-items-input"></div>
+                <button class="btn btn-outline-primary btn-sm mb-2" onclick="addOrderItemInput()">+ Thêm món</button>
+                <button class="btn btn-success w-100 fw-bold" onclick="datMon()">ĐẶT MÓN</button>
+            </div>
+
+            <h3 class="text-center fw-bold text-danger mb-4">🛒 ĐƠN HÀNG HÔM NAY</h3>
+            <div class="row">
+                <div class="col-md-6"><div class="admin-card"><h5 class="text-danger fw-bold text-center">ĐANG CHỜ</h5><div id="list-cho"></div></div></div>
+                <div class="col-md-6"><div class="admin-card"><h5 class="text-success fw-bold text-center">ĐÃ XONG</h5><div id="list-xong"></div></div></div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="editOrderModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Sửa đơn: <span id="modal-customer-name"></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body" id="modal-order-content">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Ghi chú:</label>
+                            <input type="text" id="modal-order-note" class="form-control">
+                            <div class="mt-2">
+<label class="form-label fw-bold">Phương thức thanh toán:</label>
+<select id="modal-pttt" class="form-select">
+<option value="Tiền mặt">💵 Tiền mặt</option>
+<option value="Chuyển khoản">💳 Chuyển khoản</option>
+</select>
+</div>
+                        </div>
+                        <div id="modal-items-list"></div>
+                        <button class="btn btn-sm btn-outline-primary mt-2" onclick="addModalItemInput()">+ Thêm món vào đơn</button>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                        <button type="button" class="btn btn-primary" onclick="saveOrderEdit()">Lưu thay đổi</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <audio id="notification-sound" src="https://assets.mixkit.co/active_storage/sfx/2019/2019.wav" preload="auto"></audio>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, deleteDoc, updateDoc, query, orderBy, getDoc, where, Timestamp, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCOasks_plua7yYBVgXIN3dKNIBS3WhO3Y",
+            authDomain: "quanbun-6cf3b.firebaseapp.com",
+            projectId: "quanbun-6cf3b",
+            storageBucket: "quanbun-6cf3b.firebasestorage.app",
+            messagingSenderId: "553498423375",
+            appId: "1:553498423375:web:8c1ecdc1b3bd14651e7a3a"
+        };
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const notificationSound = document.getElementById('notification-sound');
+        notificationSound.volume = 1.0; 
+
+        const USERNAME = "admin";
+        const PASSWORD = "ab321";
+
+        const mainContent = document.getElementById('main-content');
+        window.checkLogin = async () => {
+            if (sessionStorage.getItem('isLoggedIn') === 'true') {
+                mainContent.style.display = 'block';
+                return;
+            }
+            const { value: formValues } = await Swal.fire({
+                title: 'Đăng nhập quản lý',
+                html: '<input type="text" id="swal-input1" class="swal2-input" placeholder="Tài khoản"><input type="password" id="swal-input2" class="swal2-input" placeholder="Mật khẩu">',
+                focusConfirm: false, allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: true, confirmButtonText: 'Đăng nhập',
+                preConfirm: () => { return [document.getElementById('swal-input1').value, document.getElementById('swal-input2').value] }
+            });
+            if (formValues && formValues[0] === USERNAME && formValues[1] === PASSWORD) {
+                sessionStorage.setItem('isLoggedIn', 'true');
+                mainContent.style.display = 'block';
+                Swal.fire('Thành công!', 'Chào mừng bạn quay lại', 'success');
+            } else {
+                Swal.fire('Sai!', 'Tài khoản hoặc mật khẩu không đúng', 'error').then(() => { checkLogin(); });
+            }
+        };
+        window.logout = () => { sessionStorage.removeItem('isLoggedIn'); location.reload(); };
+        checkLogin();
+
+        let menuItems = [];
+        let allExpenses = []; 
+        let revenueChart = null;
+        let reportUnsub = null;
+        let inventory = [];
+        const now = new Date();
+        document.getElementById('h-start').valueAsDate = now;
+        document.getElementById('h-end').valueAsDate = now;
+        document.getElementById('r-start').valueAsDate = now;
+        document.getElementById('r-end').valueAsDate = now;
+        document.getElementById('exp-date').valueAsDate = now;
+    
+
+        window.toggleAdminPanel = () => { document.getElementById('admin-panel').classList.toggle('show'); };
+        window.openPage = (pageId) => { document.getElementById(pageId).classList.add('show'); document.getElementById('admin-panel').classList.remove('show'); };
+        window.closePage = (pageId) => { document.getElementById(pageId).classList.remove('show'); };
+
+        // GIỮ NGUYÊN THEM MON, XOA MON, CHI PHI...
+        window.themMon = async () => {
+            const name = document.getElementById('m-name').value;
+            const price = document.getElementById('m-price').value; 
+            const category = document.getElementById('m-cat').value.trim().toUpperCase(); 
+            if(name.trim() !== "" && price !== "" && category !== "") { 
+                await addDoc(collection(db, "MENU"), { name, price: parseInt(price), category, createdAt: Timestamp.now() }); 
+                document.getElementById('m-name').value = ""; document.getElementById('m-price').value = ""; 
+            } else { alert("Vui lòng nhập đầy đủ!"); }
+        };
+
+        onSnapshot(query(collection(db, "MENU"), orderBy("createdAt", "desc")), snap => {
+            const list = document.getElementById('menu-list-admin'); 
+            const dataList = document.getElementById('category-datalist');
+            list.innerHTML = ""; menuItems = [];
+            let grouped = {};
+            let allCats = new Set(["NƯỚC", "DỊCH VỤ", "PHỤ KIỆN"]);
+            snap.forEach(d => { 
+                const data = d.data(); const item = {id: d.id, ...data}; menuItems.push(item); 
+                if(data.category) {
+                    allCats.add(data.category.toUpperCase());
+                    if(!grouped[data.category]) grouped[data.category] = [];
+                    grouped[data.category].push(item);
+                }
+            });
+            dataList.innerHTML = ""; Array.from(allCats).sort().forEach(c => { dataList.innerHTML += `<option value="${c}">`; });
+            for(let cat in grouped) {
+                list.innerHTML += `<div class="col-12 cat-title">${cat}</div>`;
+                grouped[cat].forEach(m => {
+    list.innerHTML += `
+    <div class="col-auto m-1">
+    <span class="badge bg-light text-dark border p-2">
+    ${m.name} (${m.price.toLocaleString()}đ)
+
+    <b class="text-primary ms-1"
+    onclick="suaGiaMon('${m.id}','${m.name}',${m.price})"
+    style="cursor:pointer">✏️</b>
+
+    <b class="text-danger ms-1"
+    onclick="xoaMon('${m.id}')"
+    style="cursor:pointer">×</b>
+
+    </span>
+    </div>`;
+});
+                }
+
+});  
+                
+
+        window.xoaMon = async (id) => { if(confirm("Xóa món này?")) await deleteDoc(doc(db, "MENU", id)); };
+        window.suaGiaMon = async (id, name, oldPrice) => {
+
+let price = prompt("Nhập giá mới cho " + name, oldPrice);
+
+if(!price) return;
+
+await updateDoc(doc(db,"MENU",id),{
+price: parseInt(price)
+});
+
+};
+
+        window.themChiPhi = async () => {
+            const dateVal = document.getElementById('exp-date').value;
+            const name = document.getElementById('exp-name').value;
+            const amount = document.getElementById('exp-amount').value;
+            if(!dateVal || !name || !amount) return alert("Vui lòng nhập đủ thông tin chi phí!");
+            await addDoc(collection(db, "expenses"), {
+                date: Timestamp.fromDate(new Date(dateVal)),
+                name: name,
+                amount: parseInt(amount)
+            });
+            document.getElementById('exp-name').value = ""; document.getElementById('exp-amount').value = "";
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Đã lưu', showConfirmButton: false, timer: 1500 });
+        };
+
+        onSnapshot(query(collection(db, "expenses"), orderBy("date", "desc")), snap => {
+            allExpenses = [];
+            snap.forEach(d => { allExpenses.push({ id: d.id, ...d.data() }); });
+            renderExpenses();
+            });
+    
+      
+
+        window.renderExpenses = () => {
+            const list = document.getElementById('expense-list');
+            const searchKey = document.getElementById('exp-search').value.toLowerCase();
+            list.innerHTML = "";
+            const filtered = allExpenses.filter(item => {
+                const dateStr = item.date.toDate().toLocaleDateString('vi-VN');
+                return item.name.toLowerCase().includes(searchKey) || dateStr.includes(searchKey);
+            });
+            const groups = filtered.reduce((acc, item) => {
+                const dateStr = item.date.toDate().toLocaleDateString('vi-VN');
+                if (!acc[dateStr]) acc[dateStr] = { items: [], total: 0 };
+                acc[dateStr].items.push(item);
+                acc[dateStr].total += item.amount;
+                return acc;
+            }, {});
+            for (let date in groups) {
+                let detailHtml = groups[date].items.map(item => `
+                    <div class="exp-item">
+                        <span>- ${item.name}: <b class="text-danger">${item.amount.toLocaleString()}đ</b></span>
+                        <button class="btn btn-sm text-primary"
+onclick="suaChiPhi('${item.id}','${item.name}',${item.amount})">✏️</button>
+
+<button class="btn btn-sm text-muted"
+onclick="xoaChiPhi('${item.id}')">❌</button>
+                    </div>
+                `).join('');
+                list.innerHTML += `<details class="admin-card mb-2" style="padding: 0; overflow:hidden;"><summary class="p-3 fw-bold d-flex justify-content-between align-items-center" style="cursor:pointer;"><span>📅 Ngày ${date} (${groups[date].items.length} món)</span><span class="text-success">Tổng: ${groups[date].total.toLocaleString()}đ</span></summary><div class="bg-light border-top">${detailHtml}</div></details>`;
+            }
+            if(filtered.length === 0) list.innerHTML = "<div class='text-center text-muted p-4'>Không tìm thấy dữ liệu</div>";
+        };
+
+        window.xoaChiPhi = async (id) => { if(confirm("Xóa dòng chi phí này?")) await deleteDoc(doc(db, "expenses", id)); };
+               window.suaChiPhi = async (id,name,amount)=>{
+
+let ten = prompt("Tên hàng",name);
+if(ten === null) return;
+
+let tien = prompt("Số tiền",amount);
+if(tien === null) return;
+
+tien = parseInt(tien);
+
+if(isNaN(tien)){
+alert("Số tiền không hợp lệ");
+return;
+}
+
+await updateDoc(doc(db,"expenses",id),{
+name: ten,
+amount: tien
+});
+
+};
+
+        // --- PHẦN QUAN TRỌNG: THEO DÕI ĐƠN HÀNG VÀ CẢNH BÁO SỬA ---
+        window.addOrderItemInput = () => {
+            const container = document.getElementById('order-items-input');
+            const selectHtml = `<select class="form-select order-input dish-select">${menuItems.map(m => `<option value="${m.id}" data-price="${m.price}" data-name="${m.name}">${m.name} - ${m.price.toLocaleString()}đ</option>`).join('')}</select>`;
+            container.insertAdjacentHTML('beforeend', `<div class="row g-2 mb-1 order-item-row"><div class="col-8">${selectHtml}</div><div class="col-3"><input type="number" step="0.1" class="form-control dish-qty" value="1" min="0.1"></div><div class="col-1"><button class="btn btn-danger btn-sm" onclick="this.parentElement.parentElement.remove()">×</button></div></div>`);
+        };
+
+        window.datMon = async () => {
+            const customer = document.getElementById('order-customer').value;
+            const note = document.getElementById('order-note').value;
+            if(!customer) return alert("Nhập tên khách!");
+            const rows = document.querySelectorAll('.order-item-row');
+            let danhSachMon = []; let tongTien = 0;
+            rows.forEach(row => {
+                const select = row.querySelector('.dish-select'); const option = select.options[select.selectedIndex];
+                const qty = parseFloat(row.querySelector('.dish-qty').value); const price = parseInt(option.dataset.price);
+                danhSachMon.push({name: option.dataset.name, price: price, qty: qty});
+                tongTien += price * qty;
+            });
+            if(danhSachMon.length === 0) return alert("Thêm món!");
+            await addDoc(collection(db, "orders"), { khach: customer, note: note, danhSachMon: danhSachMon, tongTien: tongTien, trangThai: "dang_cho", thoiGian: Timestamp.now() });
+            document.getElementById('order-customer').value = ""; document.getElementById('order-note').value = "";
+            document.getElementById('order-items-input').innerHTML = ""; addOrderItemInput();
+        };
+
+        let currentOrders = new Set();
+        onSnapshot(query(collection(db, "orders"), orderBy("thoiGian", "desc")), snap => {
+            const listCho = document.getElementById('list-cho'); const listXong = document.getElementById('list-xong');
+            listCho.innerHTML = ""; listXong.innerHTML = "";
+            let newOrdersSet = new Set();
+            
+            snap.forEach(docOrder => {
+                const d = docOrder.data(); if (d.trangThai === "da_thanh_toan") return;
+                const orderId = docOrder.id;
+                newOrdersSet.add(orderId);
+
+                // LOGIC CẢNH BÁO
+                // 1. Đơn mới hoàn toàn
+                if (!currentOrders.has(orderId) && d.trangThai === "dang_cho") {
+                    playBell();
+                } 
+                // 2. ĐƠN CŨ NHƯNG CÓ CỜ "vuaCapNhat" (Khách sửa)
+                else if (d.vuaCapNhat === true) {
+                    playBell();
+                    Swal.fire({
+                        toast: true, position: 'top-end', icon: 'warning',
+                        title: `KHÁCH ${d.khach.toUpperCase()} VỪA SỬA ĐƠN!`,
+                        showConfirmButton: false, timer: 5000
+                    });
+                    // Tắt cờ ngay để không kêu lặp lại
+                    updateDoc(doc(db, "orders", orderId), { vuaCapNhat: false });
+                }
+
+                const items = d.danhSachMon.map(i => `<div>• ${i.name} <b>x${i.qty}</b></div>`).join('');
+                const noteHtml = d.note ? `<div class="order-note">📝 ${d.note}</div>` : '';
+                const updateBadge = d.vuaCapNhat ? `<span class="badge-update">KHÁCH VỪA SỬA</span>` : '';
+
+                let html = `
+                    <div class="order-box ${d.vuaCapNhat ? 'updated' : ''}">
+                        <div class="fw-bold text-danger fs-6 d-flex justify-content-between align-items-center">
+                            <span>👤 ${d.khach}</span>
+                            ${updateBadge}
+                        </div>
+                        <div class="small my-1">${items}</div>
+                        ${noteHtml}
+                        <div class="fw-bold border-top pt-1 text-end mt-1">${Number(d.tongTien).toLocaleString()}đ</div>`;
+                
+                if (d.trangThai === 'dang_cho') {
+                    html += `<div class="row g-1 mt-2"><div class="col-8"><button class="btn btn-sm btn-primary w-100 fw-bold" onclick="done('${orderId}')">XONG</button></div><div class="col-4"><button class="btn btn-sm btn-outline-danger w-100" onclick="xoaDonHang('${orderId}')">Hủy</button></div><div class="col-12 mt-1"><button class="btn btn-sm btn-outline-secondary w-100" onclick="openEditModal('${orderId}')">✏️ Sửa món / Ghi chú</button></div></div>`;
+                } else if (d.trangThai === 'da_xong') {
+                    html += `<div class="row g-1 mt-2"><div class="col-12"><button class="btn btn-sm btn-success w-100 fw-bold" onclick="pay('${orderId}')">THANH TOÁN</button></div><div class="col-12 mt-1"><button class="btn btn-sm btn-outline-secondary w-100" onclick="openEditModal('${orderId}')">✏️ Sửa món / Ghi chú</button></div></div>`;
+                }
+                html += `</div>`;
+                d.trangThai === 'da_xong' ? listXong.innerHTML += html : listCho.innerHTML += html;
+            });
+            currentOrders = newOrdersSet;
+        });
+
+        function playBell() {
+            notificationSound.currentTime = 0;
+            notificationSound.play().then(() => {
+                setTimeout(() => { notificationSound.currentTime = 0; notificationSound.play(); }, 800);
+            }).catch(e => console.log("Cần tương tác để phát âm thanh"));
+        }
+
+        // GIỮ NGUYÊN DONE, PAY, HISTORY, REPORT...
+        window.done = async (id) => await updateDoc(doc(db, "orders", id), { trangThai: "da_xong" });
+        window.pay = async (id) => {
+            const { value: method } = await Swal.fire({
+                title: 'Chọn thanh toán', icon: 'question', showDenyButton: true, showCancelButton: true,
+                confirmButtonText: '💵 Tiền mặt', denyButtonText: '💳 Chuyển khoản',
+                confirmButtonColor: '#ffc107', denyButtonColor: '#0d6efd',
+            });
+            let pt = method === true ? "Tiền mặt" : (method === false ? "Chuyển khoản" : "");
+            if(!pt || !confirm(`Xác nhận thanh toán [${pt}]?`)) return;
+            await updateDoc(doc(db, "orders", id), { trangThai: "da_thanh_toan", phuongThucTT: pt });
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Đã xong', showConfirmButton: false, timer: 1500 });
+        };
+
+        window.loadHistory = () => {
+    const startVal = document.getElementById('h-start').value;
+    const endVal = document.getElementById('h-end').value;
+
+    if(!startVal || !endVal) return alert("Chọn ngày!");
+
+    const s = new Date(startVal);
+    s.setHours(0,0,0,0);
+
+    const e = new Date(endVal);
+    e.setHours(23,59,59,999);
+
+    onSnapshot(
+        query(
+            collection(db, "orders"),
+            where("trangThai", "==", "da_thanh_toan"),
+            orderBy("thoiGian", "desc")
+        ),
+        snap => {
+
+            const list = document.getElementById('list-history');
+            list.innerHTML = "";
+
+            snap.forEach(docOrder => {
+
+                const d = docOrder.data();
+                const oDate = d.thoiGian.toDate();
+
+                if(oDate >= s && oDate <= e){
+
+                    // format ngày + giờ
+                    const dateStr = oDate.toLocaleDateString('vi-VN');
+                    const timeStr = oDate.toLocaleTimeString('vi-VN');
+
+                    let itemsTable = `
+                    <table class="table table-sm table-bordered mt-1 small">
+                        <tbody>
+                    `;
+
+                    d.danhSachMon.forEach(m => {
+                        itemsTable += `
+                        <tr>
+                            <td>${m.name}</td>
+                            <td>x${m.qty}</td>
+                            <td>${(m.price * m.qty).toLocaleString()}đ</td>
+                        </tr>
+                        `;
+                    });
+
+                    itemsTable += `</tbody></table>`;
+
+                   list.innerHTML += `
+<div class="order-box mb-3" style="border-left-color:#6c757d">
+
+   <div class="fw-bold">
+        <div>
+            👤 ${d.khach} 
+            <span class="text-primary">[${d.phuongThucTT}]</span>
+        </div>
+
+        
+                        <div class="small text-muted mb-1">
+                            🕒 ${dateStr} - ${timeStr}
+                        </div>
+
+                        ${itemsTable}
+
+                        <div class="text-end fw-bold text-success">
+                            Tổng: ${Number(d.tongTien).toLocaleString()}đ
+                        </div>
+
+                    </div>
+                    `;
+                }
+
+            });
+
+        }
+    );
+};
+
+        window.loadReport = async () => {
+            if(reportUnsub){
+    reportUnsub();
+}
+            const startVal = document.getElementById('r-start').value; const endVal = document.getElementById('r-end').value;
+            if(!startVal || !endVal) return alert("Chọn ngày!");
+            const s = new Date(startVal); s.setHours(0,0,0,0); const e = new Date(endVal); e.setHours(23,59,59,999);
+            const expSnap = await getDocs(collection(db, "expenses"));
+            let totalExp = 0; expSnap.forEach(edoc => { const edata = edoc.data(); const edate = edata.date.toDate(); if(edate >= s && edate <= e) totalExp += edata.amount; });
+            reportUnsub = onSnapshot(
+query(collection(db, "orders"), where("trangThai", "==", "da_thanh_toan")),
+snap => {
+                const table = document.getElementById('revenue-table'); let rObj = { all: 0, cash: 0, bank: 0 };
+                snap.forEach(docOrder => {
+                    const d = docOrder.data(); const oDate = d.thoiGian.toDate();
+                    if(oDate >= s && oDate <= e) {
+                        rObj.all += d.tongTien; if(d.phuongThucTT === "Tiền mặt") rObj.cash += d.tongTien; else rObj.bank += d.tongTien;
+                        d.danhSachMon.forEach(m => { if(!rObj[m.name+"_q"]) rObj[m.name+"_q"] = 0; if(!rObj[m.name+"_a"]) rObj[m.name+"_a"] = 0; rObj[m.name+"_q"] += m.qty; rObj[m.name+"_a"] += (m.price * m.qty); });
+                    }
+                });
+                let html = ""; Object.keys(rObj).forEach(k => { if(k.endsWith("_q")) { const n = k.replace("_q", ""); html += `<tr><td>${n}</td><td>${rObj[k]}</td><td>${rObj[n+"_a"].toLocaleString()}đ</td></tr>`; } });
+                table.innerHTML = html; 
+                document.getElementById('total-cash').innerText = rObj.cash.toLocaleString() + "đ";
+                document.getElementById('total-transfer').innerText = rObj.bank.toLocaleString() + "đ";
+                document.getElementById('total-all').innerText = rObj.all.toLocaleString() + "đ";
+                document.getElementById('total-expense').innerText = totalExp.toLocaleString() + "đ";
+                document.getElementById('total-thu').innerText = (rObj.all - totalExp).toLocaleString() + "đ";
+                // ===== BIỂU ĐỒ DOANH THU =====
+let chartData = {};
+
+snap.forEach(docOrder => {
+
+    const d = docOrder.data();
+    const oDate = d.thoiGian.toDate();
+
+    if(oDate >= s && oDate <= e){
+
+        let key;
+        const diffDays = (e - s) / (1000 * 60 * 60 * 24);
+
+        if(diffDays <= 31){
+            key = oDate.toLocaleDateString("vi-VN");
+        }else{
+            key = (oDate.getMonth()+1) + "/" + oDate.getFullYear();
+        }
+
+        if(!chartData[key]) chartData[key] = 0;
+        chartData[key] += d.tongTien;
+    }
+
+});
+
+const sortedKeys = Object.keys(chartData).sort((a,b)=>{
+
+// nếu dạng ngày dd/mm/yyyy
+if(a.split("/").length === 3){
+
+const pa = a.split("/");
+const pb = b.split("/");
+
+return new Date(pa[2], pa[1]-1, pa[0]) - new Date(pb[2], pb[1]-1, pb[0]);
+
+}
+
+// nếu dạng tháng m/yyyy
+const pa = a.split("/");
+const pb = b.split("/");
+
+return new Date(pa[1], pa[0]-1) - new Date(pb[1], pb[0]-1);
+
+});
+
+const labels = sortedKeys;
+const values = sortedKeys.map(k => chartData[k]);
+
+if(revenueChart){
+    revenueChart.destroy();
+}
+
+const ctx = document.getElementById("revenueChart");
+
+revenueChart = new Chart(ctx,{
+    type:"bar",
+
+    data:{
+        labels: labels,
+        datasets:[{
+            label:"Doanh thu",
+            data: values,
+            borderWidth:1
+        }]
+    },
+
+    options:{
+        responsive:true,
+        plugins:{
+            datalabels:{
+                anchor:"end",
+                align:"top",
+                color:"#000",
+                font:{
+                    weight:"bold"
+                },
+                formatter:function(value){
+                    return value.toLocaleString()+"đ";
+                }
+            }
+        }
+    },
+
+    plugins:[ChartDataLabels]
+
+});
+            });
+        };
+
+        let currentEditingOrderId = null;
+        window.openEditModal = async (orderId) => {
+            currentEditingOrderId = orderId; const docSnap = await getDoc(doc(db, "orders", orderId)); const data = docSnap.data();
+            document.getElementById('modal-customer-name').innerText = data.khach;
+            document.getElementById('modal-order-note').value = data.note || "";
+            document.getElementById('modal-pttt').value = data.phuongThucTT || "Tiền mặt";
+            document.getElementById('modal-items-list').innerHTML = "";
+            data.danhSachMon.forEach(item => addModalItemInput(item));
+            new bootstrap.Modal(document.getElementById('editOrderModal')).show();
+        };
+
+        window.addModalItemInput = (item = null) => {
+            const list = document.getElementById('modal-items-list');
+            let sel = `<select class="form-select modal-dish-select">${menuItems.map(m => `<option value="${m.id}" data-price="${m.price}" data-name="${m.name}" ${item && m.name===item.name?'selected':''}>${m.name}</option>`).join('')}</select>`;
+            list.insertAdjacentHTML('beforeend', `<div class="row g-2 mb-2 modal-item-row"><div class="col-6">${sel}</div><div class="col-3"><input type="number" step="0.1" class="form-control modal-qty" value="${item?item.qty:1}"></div><div class="col-3"><button class="btn btn-danger btn-sm w-100" onclick="this.parentElement.parentElement.remove()">×</button></div></div>`);
+        };
+
+        window.saveOrderEdit = async () => {
+
+    const rows = document.querySelectorAll('.modal-item-row');
+    let list = [];
+    let total = 0;
+
+    rows.forEach(row => {
+
+        const s = row.querySelector('.modal-dish-select');
+        const opt = s.options[s.selectedIndex];
+
+        const q = parseFloat(row.querySelector('.modal-qty').value);
+        const p = parseInt(opt.dataset.price);
+
+        list.push({
+            name: opt.dataset.name,
+            qty: q,
+            price: p
+        });
+
+        total += q * p;
+
+    });
+
+    await updateDoc(
+    doc(db, "orders", currentEditingOrderId),
+    {
+        danhSachMon: list,
+        tongTien: total,
+        note: document.getElementById('modal-order-note').value,
+        phuongThucTT: document.getElementById('modal-pttt').value,
+        vuaCapNhat: false
+    }
+);
+    bootstrap.Modal
+        .getInstance(document.getElementById('editOrderModal'))
+        .hide();
+
+    Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Đã cập nhật đơn',
+        showConfirmButton: false,
+        timer: 1500
+    });
+
+};
+
+        window.xoaDonHang = async (id) => { if(confirm("Hủy đơn?")) await deleteDoc(doc(db, "orders", id)); };
+        window.xoaToanBoLichSu = async () => {
+            if(!confirm("⚠️ Xóa toàn bộ lịch sử?")) return;
+            const snap = await getDocs(query(collection(db, "orders"), where("trangThai", "==", "da_thanh_toan")));
+            await Promise.all(snap.docs.map(d => deleteDoc(d.ref))); alert("Đã xóa!");
+        };
+       
+    
+
+        // ===== INVENTORY =====
+
+window.themKho = async ()=>{
+const name = document.getElementById("inv-name").value.toUpperCase();
+const qty = parseFloat(document.getElementById("inv-qty").value);
+const unit = document.getElementById("inv-unit").value;
+
+if(!name || !qty || !unit){
+alert("Nhập đủ thông tin");
+return;
+}
+
+await addDoc(collection(db,"inventory"),{
+name:name,
+qty:qty,
+unit:unit
+});
+  
+document.getElementById("inv-name").value="";
+document.getElementById("inv-name").focus();
+document.getElementById("inv-qty").value="";
+document.getElementById("inv-unit").value="";
+
+};
+          window.xoaKho = async (id)=>{
+if(!confirm("Xóa nguyên liệu này?")) return;
+await deleteDoc(doc(db,"inventory",id));
+};
+
+
+// realtime inventory
+
+onSnapshot(collection(db,"inventory"),snap=>{
+
+inventory=[];
+
+snap.forEach(d=>{
+inventory.push({id:d.id,...d.data()});
+});
+
+renderInventory();
+
+});
+
+
+window.renderInventory = ()=>{
+
+const list = document.getElementById("inventory-list");
+
+if(!list) return;
+
+list.innerHTML="";
+
+inventory.forEach(i=>{
+
+let warn = "";
+
+if(i.qty < 3){
+warn = `<span class="text-danger fw-bold">⚠️ Sắp hết</span>`;
+}
+
+list.innerHTML += `
+
+<div class="admin-card">
+
+<div class="d-flex justify-content-between">
+
+<div>
+
+<b>${i.name}</b>
+
+<div>
+${i.qty} ${i.unit}
+</div>
+
+${warn}
+
+</div>
+
+<div>
+
+<button class="btn btn-success btn-sm"
+onclick="nhapKho('${i.id}',${i.qty})">
++
+</button>
+
+<button class="btn btn-warning btn-sm"
+onclick="xuatKho('${i.id}',${i.qty})">
+-
+</button>
+
+<button class="btn btn-danger btn-sm"
+onclick="xoaKho('${i.id}')">
+X
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+`;
+
+});
+
+};
+
+
+window.nhapKho = async (id,qty)=>{
+
+let so = prompt("Nhập số lượng thêm");
+
+if(!so) return;
+
+await updateDoc(doc(db,"inventory",id),{
+qty: qty + parseFloat(so)
+});
+
+};
+
+
+window.xuatKho = async (id,qty)=>{
+
+let so = prompt("Nhập số lượng xuất");
+
+if(!so) return;
+
+let newQty = qty - parseFloat(so);
+
+if(newQty < 0){
+alert("Không đủ tồn kho");
+return;
+}
+
+await updateDoc(doc(db,"inventory",id),{
+qty: newQty
+});
+
+};
+        loadHistory(); 
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+
+
+
+
+
+
