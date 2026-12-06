@@ -1,1 +1,320 @@
-# clbtx
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ODER</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f8f9fa; padding-bottom: 200px; font-family: 'Segoe UI', Arial, sans-serif; }
+        /* ===== HIỆU ỨNG Ô NHẬP RUNG ===== */
+.shake-error {
+    border: 2px solid #dc3545 !important;
+    animation: shake 0.35s;
+}
+
+@keyframes shake {
+    0% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    50% { transform: translateX(6px); }
+    75% { transform: translateX(-6px); }
+    100% { transform: translateX(0); }
+}
+        .category-header { 
+            background: #dc3545; color: white; padding: 8px 15px; border-radius: 8px; 
+            margin-top: 25px; margin-bottom: 15px; font-weight: bold; text-transform: uppercase;
+        }
+        .menu-item { 
+            background: white; border-radius: 12px; padding: 15px; margin-bottom: 12px; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05); border: 1px solid #eee;
+        }
+        .dish-price { color: #dc3545; font-weight: bold; }
+        .cart-bar { position: fixed; bottom: 0; left: 0; right: 0; background: white; padding: 15px; box-shadow: 0 -5px 15px rgba(0,0,0,0.1); border-radius: 20px 20px 0 0; z-index: 1000; }
+        .qty-btn { width: 30px; height: 30px; border-radius: 50%; border: 1px solid #dc3545; background: white; color: #dc3545; font-weight: bold; line-height: 1; padding: 0; }
+        .d-none { display: none !important; }
+        #cart-details { max-height: 150px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <div class="container py-3">
+        <h3 class="text-center fw-bold text-danger mb-4">🍜 THỰC ĐƠN</h3>
+        
+        
+<div id="input-section" class="card p-3 mb-2 border-0 shadow-sm">
+
+    <!-- TÊN SÂN TỰ ĐỘNG -->
+    <div class="text-center mb-3">
+        <h4 class="fw-bold text-danger mb-1" id="ten-san">
+            ĐANG XÁC ĐỊNH SÂN...
+        </h4>
+        <small class="text-muted">Thông tin sân được nhận diện từ mã QR</small>
+    </div>
+
+    <!-- LƯU TÊN SÂN ĐỂ GỬI FIREBASE -->
+    <input type="hidden" id="ten-khach">
+
+    <!-- GHI CHÚ -->
+    <input type="text"
+        id="ghi-chu-don"
+        class="form-control shadow-none"
+        placeholder="Ghi chú đơn hàng...">
+
+</div>
+
+
+        <div id="display-menu"><div class="text-center p-5">Đang tải thực đơn...</div></div>
+
+        <div id="order-success-msg" class="d-none">
+            <div class="alert alert-success border-0 shadow-sm p-4 text-center">
+                <h4 class="fw-bold">✅ ĐÃ GỬI ĐƠN!</h4>
+                <p>Chào <span id="view-last-name" class="fw-bold text-danger"></span>, quán đã nhận được đơn của bạn.</p>
+                <div class="bg-white rounded p-3 text-start shadow-sm mt-3">
+                    <div id="view-last-items"></div>
+                    <hr>
+                    <div class="d-flex justify-content-between fw-bold">
+                        <span>Tổng cộng:</span> <span id="view-last-total" class="text-danger"></span>
+                    </div>
+                </div>
+                <button class="btn btn-primary w-100 mt-3 fw-bold" onclick="allowEdit()">✏️ SỬA LẠI ĐƠN</button>
+                <button class="btn btn-outline-secondary w-100 mt-2" onclick="resetNew()">ĐẶT ĐƠN MỚI KHÁC</button>
+            </div>
+        </div>
+
+        <div class="cart-bar" id="cart-container">
+            <div id="cart-details" class="mb-2"></div>
+            <div class="d-flex justify-content-between align-items-center border-top pt-2">
+                <h4 id="total-price" class="text-danger fw-bold mb-0">0đ</h4>
+                <button id="btn-gui-don" class="btn btn-danger btn-lg fw-bold px-4" onclick="guiDonHang()">GỬI ĐƠN</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, addDoc, serverTimestamp, query, orderBy, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCOasks_plua7yYBVgXIN3dKNIBS3WhO3Y",
+            authDomain: "quanbun-6cf3b.firebaseapp.com",
+            projectId: "quanbun-6cf3b",
+            storageBucket: "quanbun-6cf3b.firebasestorage.app",
+            messagingSenderId: "553498423375",
+            appId: "1:553498423375:web:8c1ecdc1b3bd14651e7a3a"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        let cart = {};
+        // ==================================
+//  NHẬN DIỆN SÂN TỪ MÃ QR
+// ==================================
+
+const params = new URLSearchParams(window.location.search);
+
+// Lấy số sân từ đường dẫn QR
+const soSan = params.get("san");
+
+// Danh sách 7 sân hợp lệ
+const danhSachSan = ["1", "2", "3", "4", "5", "6", "7"];
+
+// Kiểm tra mã QR
+if (!danhSachSan.includes(soSan)) {
+
+    document.body.innerHTML = `
+        <div class="container text-center py-5">
+            <h3 class="text-danger fw-bold">
+                KHÔNG XÁC ĐỊNH ĐƯỢC SÂN
+            </h3>
+            <p>Vui lòng quét mã QR tại sân.</p>
+        </div>
+    `;
+
+    throw new Error("Mã QR sân không hợp lệ");
+}
+
+// Tạo tên sân
+const tenSan = "SÂN " + soSan;
+
+// Hiển thị tên sân lên màn hình
+document.getElementById("ten-san").innerText =
+    "🍜 ĐẶT MÓN - " + tenSan;
+
+// Tự động điền tên sân
+document.getElementById("ten-khach").value = tenSan;
+
+        // 1. Tải Menu
+        onSnapshot(query(collection(db, "MENU"), orderBy("createdAt", "desc")), (snap) => {
+            const menuDiv = document.getElementById('display-menu');
+            if (!document.getElementById('order-success-msg').classList.contains('d-none')) return;
+            
+            menuDiv.innerHTML = "";
+            let grouped = {};
+            snap.forEach(d => {
+                const item = d.data();
+                const cat = item.category || "KHÁC";
+                if (!grouped[cat]) grouped[cat] = [];
+                grouped[cat].push(item);
+            });
+
+            for (let cat in grouped) {
+                menuDiv.innerHTML += `<div class="category-header">${cat}</div>`;
+                grouped[cat].forEach(item => {
+                    menuDiv.innerHTML += `
+                    <div class="menu-item d-flex justify-content-between align-items-center">
+                        <div><div class="fw-bold">${item.name}</div><div class="dish-price">${item.price.toLocaleString()}đ</div></div>
+                        <button class="btn btn-outline-danger btn-sm rounded-pill fw-bold" 
+                            onclick="updateCart('${item.name.replace(/'/g, "\\'")}', ${item.price}, 1)">+ Thêm</button>
+                    </div>`;
+                });
+            }
+        });
+
+        // 2. Xử lý Giỏ hàng
+        window.updateCart = (name, price, change) => {
+            if (!cart[name]) cart[name] = { name, price, qty: 0 };
+            cart[name].qty += change;
+            if (cart[name].qty <= 0) delete cart[name];
+            renderUI();
+        };
+
+        function renderUI() {
+            const list = document.getElementById('cart-details');
+            list.innerHTML = ""; 
+            let total = 0;
+            Object.values(cart).forEach(item => {
+                total += item.price * item.qty;
+                list.innerHTML += `
+                    <div class="d-flex justify-content-between small mb-1 align-items-center">
+                        <span>${item.name}</span>
+                        <div class="d-flex align-items-center">
+                            <button class="qty-btn" onclick="updateCart('${item.name.replace(/'/g, "\\'")}', ${item.price}, -1)">-</button>
+                            <span class="mx-2 fw-bold">${item.qty}</span>
+                            <button class="qty-btn" onclick="updateCart('${item.name.replace(/'/g, "\\'")}', ${item.price}, 1)">+</button>
+                            <span class="ms-3 text-danger" style="min-width: 70px; text-align: right;">${(item.price*item.qty).toLocaleString()}đ</span>
+                        </div>
+                    </div>`;
+            });
+            document.getElementById('total-price').innerText = total.toLocaleString() + "đ";
+        }
+
+       
+// 3. GỬI ĐƠN HÀNG MỚI HOÀN TOÀN
+
+window.guiDonHang = async () => {
+
+    const ten = tenSan;
+    const note = document.getElementById('ghi-chu-don').value.trim();
+
+    const items = Object.values(cart).map(i => ({
+        name: i.name,
+        price: i.price,
+        qty: i.qty
+    }));
+
+    const btn = document.getElementById('btn-gui-don');
+
+    // Kiểm tra món
+    if (items.length === 0) {
+        alert("Vui lòng chọn món!");
+        return;
+    }
+
+    try {
+
+        btn.disabled = true;
+        btn.innerText = "ĐANG GỬI...";
+
+        const orderData = {
+            khach: ten,
+            san: soSan,
+            note: note,
+            danhSachMon: items,
+
+            tongTien: items.reduce(
+                (s, i) => s + (i.price * i.qty), 0
+            ),
+
+            trangThai: "dang_cho",
+            thoiGian: serverTimestamp(),
+            vuaCapNhat: true
+        };
+
+        // LUÔN TẠO ĐƠN MỚI
+        const docRef = await addDoc(
+            collection(db, "orders"),
+            orderData
+        );
+
+        alert(
+            "ĐÃ GỬI ĐƠN THÀNH CÔNG!\n" +
+            "SÂN: " + ten +
+            "\nMÃ ĐƠN: " + docRef.id
+        );
+
+        // XÓA GIỎ HÀNG SAU KHI GỬI
+        cart = {};
+        renderUI();
+
+        // Xóa ghi chú cũ
+        document.getElementById('ghi-chu-don').value = "";
+
+    } catch (e) {
+
+        console.error(e);
+        alert("Lỗi kết nối Firebase! Vui lòng thử lại.");
+
+    } finally {
+
+        btn.disabled = false;
+        btn.innerText = "GỬI ĐƠN";
+
+    }
+};
+    
+      
+
+        // 4. Hiển thị trạng thái hoàn tất
+        function renderOrderHistory(order) {
+            document.getElementById('input-section').classList.add('d-none');
+            document.getElementById('display-menu').classList.add('d-none');
+            document.getElementById('cart-container').classList.add('d-none');
+            document.getElementById('order-success-msg').classList.remove('d-none');
+            
+            document.getElementById('view-last-name').innerText = order.khach;
+            document.getElementById('view-last-total').innerText = order.tongTien.toLocaleString() + "đ";
+            document.getElementById('view-last-items').innerHTML = order.danhSachMon.map(i => `<div>• ${i.name} x${i.qty}</div>`).join('');
+        }
+
+        // 5. Sửa đơn (Giữ tên và danh sách món)
+        window.allowEdit = () => {
+            const saved = localStorage.getItem('lastOrder');
+            if (saved) {
+                const order = JSON.parse(saved);
+                cart = {};
+                order.danhSachMon.forEach(i => { cart[i.name] = i; });
+                
+                document.getElementById('ten-khach').value = order.khach;
+                document.getElementById('ghi-chu-don').value = order.note || "";
+                
+                renderUI();
+                document.getElementById('input-section').classList.remove('d-none');
+                document.getElementById('display-menu').classList.remove('d-none');
+                document.getElementById('cart-container').classList.remove('d-none');
+                document.getElementById('order-success-msg').classList.add('d-none');
+            }
+        };
+
+        // 6. Reset đặt đơn mới
+        window.resetNew = () => {
+            if(confirm("Hủy đơn hiện tại để đặt đơn mới?")) {
+                localStorage.clear();
+                cart = {};
+                location.reload(); 
+            }
+        };
+
+     
+    </script>
+</body>
+</html>
+
